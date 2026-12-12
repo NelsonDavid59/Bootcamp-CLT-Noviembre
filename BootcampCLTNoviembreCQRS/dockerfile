@@ -1,0 +1,59 @@
+# Etapa 1: restaura dependencias y publica la API.
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+
+# Se copian primero los archivos de proyecto para aprovechar la cache de Docker.
+COPY ["src/BootcampCLT.Domain/BootcampCLT.Domain.csproj", "src/BootcampCLT.Domain/"]
+COPY ["src/BootcampCLT.Application/BootcampCLT.Application.csproj", "src/BootcampCLT.Application/"]
+COPY ["src/BootcampCLT.Infrastructure/BootcampCLT.Infrastructure.csproj", "src/BootcampCLT.Infrastructure/"]
+COPY ["src/BootcampCLT.Api/BootcampCLT.Api.csproj", "src/BootcampCLT.Api/"]
+
+#RUN dotnet restore "src/BootcampCLT.Api/BootcampCLT.Api.csproj"
+RUN dotnet restore "src/BootcampCLT.Api/BootcampCLT.Api.csproj" \
+    --force \
+    --no-cache
+RUN dotnet nuget locals global-packages --list
+
+RUN test -d /root/.nuget/packages/microsoft.aspnetcore.openapi/10.0.15 \
+    && echo "PAQUETE ENCONTRADO" \
+    || echo "PAQUETE NO ENCONTRADO"
+
+RUN grep -n -A 8 -B 3 "Microsoft.AspNetCore.OpenApi/10.0.15" \
+    src/BootcampCLT.Api/obj/project.assets.json || true
+
+# Se copia el codigo fuente despues del restore para reutilizar esa capa mientras
+# no cambien los archivos de proyecto o las versiones de los paquetes.
+COPY . .
+RUN echo "=== PACKAGE FOLDERS ===" \
+    && sed -n '2434,2440p' src/BootcampCLT.Api/obj/project.assets.json
+
+RUN echo "=== PACKAGE CONTENT ===" \
+    && ls -la /root/.nuget/packages/microsoft.aspnetcore.openapi/10.0.15/lib/net10.0/
+
+RUN echo "=== NUGET ENVIRONMENT ===" \
+    && printenv | grep -i nuget || true
+
+RUN echo "=== MSBUILD PROPERTIES ===" \
+    && dotnet msbuild src/BootcampCLT.Api/BootcampCLT.Api.csproj \
+       -getProperty:NuGetPackageRoot \
+       -getProperty:RestorePackagesPath
+
+RUN dotnet publish "src/BootcampCLT.Api/BootcampCLT.Api.csproj" \
+    --configuration Release \
+    --output /app/publish \
+    --no-restore \
+    /p:UseAppHost=false
+
+# Etapa 2: imagen final. Solo contiene el runtime y los archivos publicados.
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
+WORKDIR /app
+
+ENV ASPNETCORE_HTTP_PORTS=8080
+EXPOSE 8080
+
+COPY --from=build /app/publish .
+
+# Usuario sin privilegios incluido en las imagenes oficiales de .NET.
+USER $APP_UID
+
+ENTRYPOINT ["dotnet", "BootcampCLT.Api.dll"]

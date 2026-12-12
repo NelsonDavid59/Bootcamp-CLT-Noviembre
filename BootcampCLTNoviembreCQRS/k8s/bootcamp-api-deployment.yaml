@@ -1,0 +1,27 @@
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: bootcamp-api
+
+spec:
+  replicas: 3
+
+  selector:
+    matchLabels:
+      app: bootcamp-api
+
+  template:
+    metadata:
+      labels:
+        app: bootcamp-api
+
+    spec:
+      containers:
+        - name: bootcamp-api
+          image: fleitas59/bootcamp-api:1.0
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: bootcamp-api-config
