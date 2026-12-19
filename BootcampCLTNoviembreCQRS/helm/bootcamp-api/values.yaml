@@ -29,7 +29,7 @@ configMap:
 secret:
   name: bootcamp-api-secret
   create: false
-  connectionString: ""
+  connectionString: "SG9zdD0xOTIuMTY4LjEuMTA0O1BvcnQ9NTQzMjtEYXRhYmFzZT1ib290Y2FtcF9kYjtVc2VybmFtZT1wb3N0Z3JlcztQYXNzd29yZD1Wb3JlbnVzWlQyMg=="
 
 resources:
   requests:
