@@ -1,55 +1,63 @@
+
 using BootcampCLT;
 using BootcampCLT.Api.Endpoints.Products;
+using BootcampCLT.Api.Logging;
 using BootcampCLT.Infrastructure;
 using Scalar.AspNetCore;
+using Serilog;
+using BootcampCLT.Api.Middleware;
+using BootcampCLTNoviembre.Api.ExceptionHandling;
 
-var builder = WebApplication.CreateBuilder(args);
+Log.Logger = SerilogConfiguration.CreateBootstrapLogger();
 
-// Add services to the container.
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
-
-// Application
-builder.Services.AddApplication();
-
-// Infrastructure
-builder.Services.AddInfrastructure(builder.Configuration);
-
-var app = builder.Build();
-
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
+try
 {
-    app.MapOpenApi();
-    app.MapScalarApiReference();
+    var builder = WebApplication.CreateBuilder(args);
+
+    builder.Host.UseSerilog((context, _, logger) =>
+        SerilogConfiguration.Configure(logger, context.Configuration, context.HostingEnvironment));
+
+    // Add services to the container.
+    // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
+    builder.Services.AddOpenApi();
+    builder.Services.AddProblemDetails();
+
+    builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+
+    // Application
+    builder.Services.AddApplication();
+
+    // Infrastructure
+    builder.Services.AddInfrastructure(builder.Configuration);
+
+    var app = builder.Build();
+
+    // Configure the HTTP request pipeline.
+    if (app.Environment.IsDevelopment())
+    {
+        app.MapOpenApi();
+        app.MapScalarApiReference();
+    }
+
+    app.UseHttpsRedirection();
+
+    app.UseMiddleware<RequestLoggingMiddleware>();
+    app.UseExceptionHandler();
+
+    app.MapProducts();
+    
+    Log.Information("Iniciando {Application} en entorno {Environment}",
+        SerilogConfiguration.ApplicationName, app.Environment.EnvironmentName);
+    app.Run();
+    return 0;
 }
-
-app.UseHttpsRedirection();
-
-var summaries = new[]
+catch (Exception ex) when (ex is not HostAbortedException)
 {
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
-
-app.MapProducts();
-
-app.MapGet("/weatherforecast", () =>
+    Log.Fatal(ex, "La aplicacion termino inesperadamente durante el arranque");
+    return 1;
+}
+finally
 {
-    var forecast =  Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast");
-
-app.Run();
-
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
+    // Vacia los buffers de los sinks asincronos (Seq) antes de salir.
+    Log.CloseAndFlush();
 }

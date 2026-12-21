@@ -4,11 +4,14 @@ using BootcampCLT.Application.Features.Products.DTOs;
 using BootcampCLT.Application.Features.Products.Interfaces;
 using BootcampCLT.Application.Features.Products.Mappings;
 using BootcampCLT.Domain.Products;
+using Microsoft.Extensions.Logging;
 
 namespace BootcampCLT.Application.Features.Commands.CreateProduct;
 
-public class CreateProductCommandHandler(IProductRepository productRepository, IUnitOfWork unitOfWork)
-    : ICommandHandler<CreateProductCommand, ProductResponse>
+public class CreateProductCommandHandler(
+    IProductRepository productRepository, 
+    IUnitOfWork unitOfWork,
+    ILogger<CreateProductCommandHandler> logger) : ICommandHandler<CreateProductCommand, ProductResponse>
 {
     public async Task<ProductResponse> Handle(CreateProductCommand command, CancellationToken cancellationToken)
     {
@@ -20,6 +23,8 @@ public class CreateProductCommandHandler(IProductRepository productRepository, I
 
         // Commit
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        logger.LogInformation("Producto creado {ProductId} {ProductName} (stock {Stock}, precio {Price})",
+            product.Id, product.Name, product.MinStock, product.Price);
 
         return product.ToResponse();
     }

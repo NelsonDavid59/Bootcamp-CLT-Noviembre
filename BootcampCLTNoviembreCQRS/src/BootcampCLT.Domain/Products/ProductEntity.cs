@@ -5,6 +5,8 @@ namespace BootcampCLT.Domain.Products;
 
 public sealed class ProductEntity : IEntity
 {
+    public const int NameMaxLength = 150;
+    public const int DescriptionMaxLength = 500;
     public int Id { get; private set; }
     public string Name { get; private set; }
     public string? Description { get; private set; }
@@ -36,12 +38,12 @@ public sealed class ProductEntity : IEntity
     {
         if (string.IsNullOrWhiteSpace(name))
         {
-            throw new ValidationException(ExceptionMessages.Products.NameRequired);
+            throw new DomainException(ExceptionMessages.Products.NameRequired);
         }
 
         if(price < 0)
         {
-            throw new ValidationException(ExceptionMessages.Products.PriceNonNegative);
+            throw new DomainException(ExceptionMessages.Products.PriceNonNegative);
         }
     }
 
