@@ -1,6 +1,7 @@
 using BootcampCLT.Application.Common.CQRS;
 using Microsoft.Extensions.DependencyInjection;
 using Scrutor;
+using FluentValidation;
 
 namespace BootcampCLT;
 
@@ -27,6 +28,12 @@ public static class DependencyInjection
                 .WithScopedLifetime()
             .AddClasses(c => c
                     .AssignableTo(typeof(ICommandHandler<,>))
+                    .Where(type => !type.ContainsGenericParameters),
+                publicOnly: false)
+                .AsImplementedInterfaces()
+                .WithScopedLifetime()
+            .AddClasses(c => c
+                    .AssignableTo(typeof(IValidator<>))
                     .Where(type => !type.ContainsGenericParameters),
                 publicOnly: false)
                 .AsImplementedInterfaces()
